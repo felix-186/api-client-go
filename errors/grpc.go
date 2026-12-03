@@ -3,6 +3,7 @@ package errors
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
 
 	base "github.com/felix-186/errors"
@@ -26,6 +27,28 @@ func ToGRPC(err error) error {
 			return err
 		}
 		return status.FromContextError(err).Err()
+	}
+	wireMessage := err.Error()
+	if response.Code == 100030001 {
+		// Local RPC also uses this encoder and can bypass provider middleware.
+		// Only public classification travels across the process boundary.
+		fields, _ := response.Data.(map[string]interface{})
+		reason, _ := fields["reason"].(string)
+		var httpStatus int
+		var message string
+		switch reason {
+		case "DB_UNAVAILABLE":
+			httpStatus, message = http.StatusServiceUnavailable, "数据库暂不可用，请稍后重试"
+		case "DB_CONFLICT":
+			httpStatus, message = http.StatusConflict, "数据库记录冲突"
+		case "DB_OPERATION_FAILED":
+			httpStatus, message = http.StatusBadRequest, "数据库操作失败"
+		}
+		if httpStatus != 0 {
+			public := *response
+			public.StatusCode, public.Message = httpStatus, message
+			response, wireMessage = &public, message
+		}
 	}
 	code := codes.Unknown
 	switch response.StatusCode {
@@ -61,7 +84,7 @@ func ToGRPC(err error) error {
 			metadata["data"] = string(data)
 		}
 	}
-	st := status.New(code, err.Error())
+	st := status.New(code, wireMessage)
 	withDetails, e := st.WithDetails(&errdetails.ErrorInfo{Domain: errorDomain, Reason: "APPLICATION_ERROR", Metadata: metadata})
 	if e != nil {
 		return st.Err()

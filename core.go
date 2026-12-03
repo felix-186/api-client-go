@@ -21,6 +21,7 @@ import (
 	"github.com/felix-186/api-client-go/apitransport"
 	"github.com/felix-186/api-client-go/config"
 	"github.com/felix-186/api-client-go/core"
+	internalError "github.com/felix-186/api-client-go/errors"
 	"github.com/felix-186/errors"
 	"github.com/felix-186/json"
 	"github.com/felix-186/logger"
@@ -3313,53 +3314,11 @@ func parseFailedRestResponse(resp *netHttp.Response) error {
 	respBody := resp.Body
 	defer respBody.Close()
 
-	bodyLen := 1024
-	if resp.ContentLength > 0 {
-		bodyLen = int(resp.ContentLength)
-	}
-
-	bodyReader := bytes.NewBuffer(make([]byte, 0, bodyLen))
-	_, err := io.Copy(bodyReader, respBody)
+	body, err := io.ReadAll(respBody)
 	if err != nil {
-		return errors.Wrapf(err, "读取文件上传结果失败")
+		return errors.Wrapf(err, "读取错误响应失败")
 	}
-
-	result := map[string]interface{}{}
-	respData := bodyReader.Bytes()
-	if len(respData) == 0 {
-		return fmt.Errorf("响应结果为空")
-	}
-
-	body := bodyReader.String()
-	err = json.Unmarshal(respData, &result)
-	if err != nil {
-		return fmt.Errorf("响应结果不是有效对象 '%s'", body)
-	}
-
-	var message string
-	var detail string
-
-	messageRaw, ok := result["message"]
-	if ok {
-		if v, ok := messageRaw.(string); ok {
-			message = v
-		}
-	}
-
-	detailRaw, ok := result["detail"]
-	if ok {
-		if v, ok := detailRaw.(string); ok {
-			detail = v
-		}
-	}
-
-	if message == "" && detail == "" {
-		return fmt.Errorf("未知的响应结果, %s", body)
-	} else if message != "" && detail == "" {
-		return fmt.Errorf("%s", message)
-	} else {
-		return fmt.Errorf("%s, %s", message, detail)
-	}
+	return internalError.ParseBody(resp.StatusCode, body)
 }
 
 func parseSuccessRestResponse(resp *netHttp.Response, target interface{}) error {
