@@ -279,6 +279,7 @@ message VerifyAPIKeyRequest {
 
 message VerifyAPIKeyResponse {
   string userId = 1;
+  string scopes = 2;
 }
 
 message QueryDataRequest {

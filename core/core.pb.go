@@ -767,6 +767,7 @@ func (x *VerifyAPIKeyRequest) GetFullKey() string {
 type VerifyAPIKeyResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=userId,proto3" json:"userId,omitempty"`
+	Scopes        string                 `protobuf:"bytes,2,opt,name=scopes,proto3" json:"scopes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -804,6 +805,13 @@ func (*VerifyAPIKeyResponse) Descriptor() ([]byte, []int) {
 func (x *VerifyAPIKeyResponse) GetUserId() string {
 	if x != nil {
 		return x.UserId
+	}
+	return ""
+}
+
+func (x *VerifyAPIKeyResponse) GetScopes() string {
+	if x != nil {
+		return x.Scopes
 	}
 	return ""
 }
@@ -1694,9 +1702,10 @@ const file_core_core_proto_rawDesc = "" +
 	"\x0eGetRequestName\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"/\n" +
 	"\x13VerifyAPIKeyRequest\x12\x18\n" +
-	"\afullKey\x18\x01 \x01(\tR\afullKey\".\n" +
+	"\afullKey\x18\x01 \x01(\tR\afullKey\"F\n" +
 	"\x14VerifyAPIKeyResponse\x12\x16\n" +
-	"\x06userId\x18\x01 \x01(\tR\x06userId\">\n" +
+	"\x06userId\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06scopes\x18\x02 \x01(\tR\x06scopes\">\n" +
 	"\x10QueryDataRequest\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\fR\x05query\">\n" +
