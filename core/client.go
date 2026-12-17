@@ -1,10 +1,9 @@
 package core
 
 import (
-	"sync"
-
 	"github.com/felix-186/api-client-go/config"
 	"github.com/felix-186/api-client-go/conn"
+	"github.com/felix-186/api-client-go/internal/lazy"
 	"github.com/felix-186/errors"
 	"github.com/felix-186/logger"
 	"github.com/go-kratos/kratos/contrib/registry/etcd/v2"
@@ -16,7 +15,8 @@ import (
 const serviceName = "core"
 
 type Client struct {
-	lock sync.RWMutex
+	grpcInit lazy.Initializer
+	restInit lazy.Initializer
 
 	cc grpc.ClientConnInterface
 
@@ -57,13 +57,9 @@ func NewClient(cfg config.Config, registry *etcd.Registry, cred grpc.DialOption,
 		opts:        []grpc.DialOption{cred},
 		middlewares: []middleware.Middleware{httpCred},
 	}
-	//if err := c.createRestConn(); err != nil {
-	//	return nil, nil, err
-	//}
-	//if err := c.createConn(); err != nil {
-	//	return nil, nil, err
-	//}
 	cleanFunc := func() {
+		c.grpcInit.Stop()
+		c.restInit.Stop()
 		if c.restClient != nil {
 			if err := c.restClient.Close(); err != nil {
 				logger.Errorf("rest close error: %s", err.Error())
@@ -109,12 +105,9 @@ func NewLocalClient(cfg config.Config, cc grpc.ClientConnInterface) (*Client, fu
 }
 
 func (c *Client) createConn() error {
-	c.lock.Lock()
-	defer c.lock.Unlock()
-	if c.conn != nil {
+	if c.cc != nil {
 		return nil
 	}
-	logger.Infof("%s grpc client cc, %+v", serviceName, c.config)
 	cc, err := conn.CreateConn(serviceName, c.config, c.registry, c.opts...)
 	if err != nil {
 		return err
@@ -145,12 +138,6 @@ func (c *Client) createConn() error {
 }
 
 func (c *Client) createRestConn() error {
-	c.lock.Lock()
-	defer c.lock.Unlock()
-	if c.restClient != nil {
-		return nil
-	}
-	logger.Infof("%s http client createConn, %+v", serviceName, c.config)
 	cc, err := conn.CreateRestConn(serviceName, c.config, c.registry, c.middlewares...)
 	if err != nil {
 		return err
@@ -160,22 +147,15 @@ func (c *Client) createRestConn() error {
 }
 
 func (c *Client) GetRestClient() (*http.Client, error) {
-	if c.restClient == nil {
-		if err := c.createRestConn(); err != nil {
-			return nil, err
-		}
+	if err := c.restInit.Do(c.createRestConn); err != nil {
+		return nil, err
 	}
 	return c.restClient, nil
 }
 
 func (c *Client) GetAppServiceClient() (AppServiceClient, error) {
-	if c.appServiceClient != nil {
-		return c.appServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.appServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -184,13 +164,8 @@ func (c *Client) GetAppServiceClient() (AppServiceClient, error) {
 }
 
 func (c *Client) GetLicenseServiceClient() (LicenseServiceClient, error) {
-	if c.licenseServiceClient != nil {
-		return c.licenseServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.licenseServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -199,13 +174,8 @@ func (c *Client) GetLicenseServiceClient() (LicenseServiceClient, error) {
 }
 
 func (c *Client) GetLogServiceClient() (LogServiceClient, error) {
-	if c.logServiceClient != nil {
-		return c.logServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.logServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -214,13 +184,8 @@ func (c *Client) GetLogServiceClient() (LogServiceClient, error) {
 }
 
 func (c *Client) GetUserServiceClient() (UserServiceClient, error) {
-	if c.userServiceClient != nil {
-		return c.userServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.userServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -229,13 +194,8 @@ func (c *Client) GetUserServiceClient() (UserServiceClient, error) {
 }
 
 func (c *Client) GetAPIKeyServiceClient() (APIKeyServiceClient, error) {
-	if c.apiKeyServiceClient != nil {
-		return c.apiKeyServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.apiKeyServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -244,13 +204,8 @@ func (c *Client) GetAPIKeyServiceClient() (APIKeyServiceClient, error) {
 }
 
 func (c *Client) GetTableSchemaServiceClient() (TableSchemaServiceClient, error) {
-	if c.tableSchemaClient != nil {
-		return c.tableSchemaClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.tableSchemaClient == nil {
 		return nil, errors.New("客户端是空")
@@ -259,13 +214,8 @@ func (c *Client) GetTableSchemaServiceClient() (TableSchemaServiceClient, error)
 }
 
 func (c *Client) GetTableRecordServiceClient() (TableRecordServiceClient, error) {
-	if c.tableRecordClient != nil {
-		return c.tableRecordClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.tableRecordClient == nil {
 		return nil, errors.New("客户端是空")
@@ -274,13 +224,8 @@ func (c *Client) GetTableRecordServiceClient() (TableRecordServiceClient, error)
 }
 
 func (c *Client) GetTableDataServiceClient() (TableDataServiceClient, error) {
-	if c.tableDataClient != nil {
-		return c.tableDataClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.tableDataClient == nil {
 		return nil, errors.New("客户端是空")
@@ -289,13 +234,8 @@ func (c *Client) GetTableDataServiceClient() (TableDataServiceClient, error) {
 }
 
 func (c *Client) GetMessageServiceClient() (MessageServiceClient, error) {
-	if c.messageClient != nil {
-		return c.messageClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.messageClient == nil {
 		return nil, errors.New("客户端是空")
@@ -304,13 +244,8 @@ func (c *Client) GetMessageServiceClient() (MessageServiceClient, error) {
 }
 
 func (c *Client) GetDataQueryServiceClient() (DataQueryServiceClient, error) {
-	if c.dataQueryClient != nil {
-		return c.dataQueryClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.dataQueryClient == nil {
 		return nil, errors.New("客户端是空")
@@ -319,13 +254,8 @@ func (c *Client) GetDataQueryServiceClient() (DataQueryServiceClient, error) {
 }
 
 func (c *Client) GetRoleServiceClient() (RoleServiceClient, error) {
-	if c.roleClient != nil {
-		return c.roleClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.roleClient == nil {
 		return nil, errors.New("客户端是空")
@@ -334,13 +264,8 @@ func (c *Client) GetRoleServiceClient() (RoleServiceClient, error) {
 }
 
 func (c *Client) GetCatalogServiceClient() (CatalogServiceClient, error) {
-	if c.catalogClient != nil {
-		return c.catalogClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.catalogClient == nil {
 		return nil, errors.New("客户端是空")
@@ -349,13 +274,8 @@ func (c *Client) GetCatalogServiceClient() (CatalogServiceClient, error) {
 }
 
 func (c *Client) GetDeptServiceClient() (DeptServiceClient, error) {
-	if c.deptClient != nil {
-		return c.deptClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.deptClient == nil {
 		return nil, errors.New("客户端是空")
@@ -364,13 +284,8 @@ func (c *Client) GetDeptServiceClient() (DeptServiceClient, error) {
 }
 
 func (c *Client) GetSettingServiceClient() (SettingServiceClient, error) {
-	if c.settingClient != nil {
-		return c.settingClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.settingClient == nil {
 		return nil, errors.New("客户端是空")
@@ -379,13 +294,8 @@ func (c *Client) GetSettingServiceClient() (SettingServiceClient, error) {
 }
 
 func (c *Client) GetSystemVariableServiceClient() (SystemVariableServiceClient, error) {
-	if c.systemVariablServiceClient != nil {
-		return c.systemVariablServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.systemVariablServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -394,13 +304,8 @@ func (c *Client) GetSystemVariableServiceClient() (SystemVariableServiceClient, 
 }
 
 func (c *Client) GetBackupServiceClient() (BackupServiceClient, error) {
-	if c.backupServiceClient != nil {
-		return c.backupServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.backupServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -409,13 +314,8 @@ func (c *Client) GetBackupServiceClient() (BackupServiceClient, error) {
 }
 
 func (c *Client) GetTaskManagerServiceClient() (TaskManagerServiceClient, error) {
-	if c.taskManagerServiceClient != nil {
-		return c.taskManagerServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.taskManagerServiceClient == nil {
 		return nil, errors.New("客户端是空")
@@ -424,13 +324,8 @@ func (c *Client) GetTaskManagerServiceClient() (TaskManagerServiceClient, error)
 }
 
 func (c *Client) GetDashboardServiceClient() (DashboardServiceClient, error) {
-	if c.dashboardClient != nil {
-		return c.dashboardClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.dashboardClient == nil {
 		return nil, errors.New("客户端是空")
@@ -439,13 +334,8 @@ func (c *Client) GetDashboardServiceClient() (DashboardServiceClient, error) {
 }
 
 func (c *Client) GetMediaLibraryServiceClient() (MediaLibraryServiceClient, error) {
-	if c.mediaLibraryClient != nil {
-		return c.mediaLibraryClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.mediaLibraryClient == nil {
 		return nil, errors.New("客户端是空")
@@ -454,13 +344,8 @@ func (c *Client) GetMediaLibraryServiceClient() (MediaLibraryServiceClient, erro
 }
 
 func (c *Client) GetMediaLibraryDirSettingServiceClient() (MediaLibraryDirSettingServiceClient, error) {
-	if c.mediaLibraryDirSettingClient != nil {
-		return c.mediaLibraryDirSettingClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.mediaLibraryDirSettingClient == nil {
 		return nil, errors.New("客户端是空")
@@ -469,13 +354,8 @@ func (c *Client) GetMediaLibraryDirSettingServiceClient() (MediaLibraryDirSettin
 }
 
 func (c *Client) GetAuthorizationServiceClient() (AuthorizationServiceClient, error) {
-	if c.authorizationServiceClient != nil {
-		return c.authorizationServiceClient, nil
-	}
-	if c.conn == nil {
-		if err := c.createConn(); err != nil {
-			return nil, err
-		}
+	if err := c.grpcInit.Do(c.createConn); err != nil {
+		return nil, err
 	}
 	if c.authorizationServiceClient == nil {
 		return nil, errors.New("客户端是空")

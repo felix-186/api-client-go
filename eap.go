@@ -10,6 +10,7 @@ import (
 	"github.com/felix-186/api-client-go/config"
 	"github.com/felix-186/api-client-go/conn"
 	pb "github.com/felix-186/api-client-go/eap"
+	"github.com/felix-186/api-client-go/filter"
 	"github.com/go-kratos/kratos/v2/registry"
 	"google.golang.org/grpc"
 )
@@ -63,14 +64,7 @@ func (c *Client) NewBackupClient(ctx context.Context) (pb.BackupServiceClient, f
 
 func eapBackupEndpoint(instances []*registry.ServiceInstance, wanted map[string]string) string {
 	for _, instance := range instances {
-		matches := true
-		for key, value := range wanted {
-			if instance.Metadata[key] != value {
-				matches = false
-				break
-			}
-		}
-		if !matches {
+		if !filter.MatchesMetadata(wanted, instance.Metadata) {
 			continue
 		}
 		for _, endpoint := range instance.Endpoints {
@@ -110,9 +104,7 @@ func (c *Client) SendEAPTaskMessage(ctx context.Context, projectID string, reque
 	for _, attachment := range request.Attachments {
 		attachments = append(attachments, &pb.Attachment{Url: attachment.URL, Filename: attachment.Filename, ContentType: attachment.ContentType})
 	}
-	if projectID == "" {
-		projectID = config.XRequestProjectDefault
-	}
+	projectID = apicontext.ResolveProjectID(ctx, projectID)
 	response, err := client.SendMessage(apicontext.GetGrpcContext(ctx, map[string]string{config.XRequestProject: projectID}), &pb.SendTaskMessageRequest{TaskId: request.TaskID, Content: request.Content, SystemPrompt: request.SystemPrompt, Attachments: attachments})
 	if err != nil {
 		return nil, err

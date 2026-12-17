@@ -13,9 +13,7 @@ import (
 // ExchangeSSO 使用客户端现有认证，换取指定项目用户的完整登录结果。
 // 外部身份验证由调用方完成；result 的结构与 HTTP 登录响应数据一致。
 func (c *Client) ExchangeSSO(ctx context.Context, projectId, username string, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if strings.TrimSpace(username) == "" {
 		return errors.New("username is empty")
 	}

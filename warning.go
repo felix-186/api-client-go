@@ -13,9 +13,7 @@ import (
 
 // QueryWarn 查询
 func (c *Client) QueryWarn(ctx context.Context, projectId, token, archive string, query interface{}, result interface{}) (int, error) {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	bts, err := json.Marshal(query)
 	if err != nil {
 		return 0, errors.Wrap(err, "序列化查询参数错误")
@@ -34,9 +32,7 @@ func (c *Client) QueryWarn(ctx context.Context, projectId, token, archive string
 }
 
 func (c *Client) GetWarn(ctx context.Context, projectId, archive, id string, result interface{}) ([]byte, error) {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if id == "" {
 		return nil, errors.New("id为空")
 	}
@@ -54,9 +50,7 @@ func (c *Client) GetWarn(ctx context.Context, projectId, archive, id string, res
 // 返回：warnCount报警总数、processedCount未处理数、confirmCount未确认数、warnDeviceCount报警设备数、updatedAt刷新时间；
 // table 传 "table" 时额外返回 tableLevel（每张表按低/中/高级别的报警设备数）。
 func (c *Client) GetWarnStats(ctx context.Context, projectId, table string, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	cli, err := c.WarningClient.GetWarnServiceClient()
 	if err != nil {
 		return err
@@ -69,9 +63,7 @@ func (c *Client) GetWarnStats(ctx context.Context, projectId, table string, resu
 }
 
 func (c *Client) BatchCreateWarn(ctx context.Context, projectId string, createData, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if createData == nil {
 		return errors.New("插入数据为空")
 	}
@@ -94,9 +86,7 @@ func (c *Client) BatchCreateWarn(ctx context.Context, projectId string, createDa
 
 // QueryRule 查询
 func (c *Client) QueryRule(ctx context.Context, projectId string, query interface{}, result interface{}) (int, error) {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	bts, err := json.Marshal(query)
 	if err != nil {
 		return 0, errors.Wrap(err, "序列化查询参数错误")
@@ -115,9 +105,7 @@ func (c *Client) QueryRule(ctx context.Context, projectId string, query interfac
 }
 
 func (c *Client) CreateWarn(ctx context.Context, projectId string, createData, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if createData == nil {
 		return errors.New("插入数据为空")
 	}
@@ -139,9 +127,7 @@ func (c *Client) CreateWarn(ctx context.Context, projectId string, createData, r
 }
 
 func (c *Client) BatchCreateRule(ctx context.Context, projectId string, createData, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if createData == nil {
 		return errors.New("插入数据为空")
 	}
@@ -163,9 +149,7 @@ func (c *Client) BatchCreateRule(ctx context.Context, projectId string, createDa
 }
 
 func (c *Client) DeleteRule(ctx context.Context, projectId, id string, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if id == "" {
 		return errors.New("id为空")
 	}
@@ -184,9 +168,7 @@ func (c *Client) DeleteRule(ctx context.Context, projectId, id string, result in
 }
 
 func (c *Client) UpdateRule(ctx context.Context, projectId, id string, updateData, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if id == "" {
 		return errors.New("id为空")
 	}
@@ -213,9 +195,7 @@ func (c *Client) UpdateRule(ctx context.Context, projectId, id string, updateDat
 }
 
 func (c *Client) ReplaceRule(ctx context.Context, projectId, id string, updateData, result interface{}) error {
-	if projectId == "" {
-		projectId = config.XRequestProjectDefault
-	}
+	projectId = apicontext.ResolveProjectID(ctx, projectId)
 	if id == "" {
 		return errors.New("id为空")
 	}

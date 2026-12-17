@@ -61,6 +61,7 @@ func NewClient(cli *clientv3.Client, cfg config.Config) (*Client, func(), error)
 }
 
 func NewLocalClient(cfg config.Config, ss *local_grpc.Server) (*Client, func(), error) {
+	config.ApplyDefaultProjectID(viper.GetString("App.DefaultProjectID"))
 	if cfg.EtcdConfig == "" {
 		cfg.EtcdConfig = "/config/pro.json"
 	}
@@ -232,6 +233,7 @@ func newGrpcClient(cli *clientv3.Client, cfg config.Config) (*Client, func(), er
 		r = nil
 	}
 
+	config.ApplyDefaultProjectID(viper.GetString("App.DefaultProjectID"))
 	authCli := auth.NewClient(cfg)
 	f := func() *auth.Client {
 		return authCli

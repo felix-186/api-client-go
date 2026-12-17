@@ -9,6 +9,7 @@ import (
 	"github.com/felix-186/api-client-go/config"
 	"github.com/felix-186/api-client-go/core"
 	"github.com/felix-186/api-client-go/local_grpc"
+	"github.com/spf13/viper"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
@@ -49,11 +50,13 @@ func (s *ssoExchangeTestServer) ExchangeSSO(ctx context.Context, req *core.SSOEx
 }
 
 func TestExchangeSSO(t *testing.T) {
+	t.Cleanup(config.ResetDefaultProjectID)
+	config.SetDefaultProjectID("  sso-default  ")
 	for _, project := range []string{"project1", ""} {
 		t.Run("project="+project, func(t *testing.T) {
 			expected := project
 			if expected == "" {
-				expected = config.XRequestProjectDefault
+				expected = "sso-default"
 			}
 			server := local_grpc.NewServer()
 			impl := &ssoExchangeTestServer{t: t, project: expected}
@@ -81,6 +84,37 @@ func TestExchangeSSO(t *testing.T) {
 				t.Fatalf("expected client token caching, got %d token requests", impl.tokens)
 			}
 		})
+	}
+}
+
+func TestDefaultProjectFromAppConfig(t *testing.T) {
+	original := config.DefaultProjectID()
+	t.Cleanup(func() {
+		config.ResetDefaultProjectID()
+		config.ApplyDefaultProjectID(original)
+		viper.Reset()
+	})
+	viper.Set("App.DefaultProjectID", "  app-project  ")
+	_, cleanup, err := NewLocalClient(config.Config{}, local_grpc.NewServer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if got := config.DefaultProjectID(); got != "app-project" {
+		t.Fatalf("configured default = %q", got)
+	}
+	config.SetDefaultProjectID("manual")
+	_, closeLite, err := NewClient(nil, config.Config{LiteMode: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLite()
+	if got := config.DefaultProjectID(); got != "manual" {
+		t.Fatalf("new client overwrote manual project with %q", got)
+	}
+	config.ResetDefaultProjectID()
+	if got := config.DefaultProjectID(); got != "app-project" {
+		t.Fatalf("reset default = %q", got)
 	}
 }
 
